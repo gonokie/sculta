@@ -154,3 +154,8 @@ pub(crate) fn statement_for_error(stmt_line: usize) -> String {
         "line {stmt_line}: Sculta-Pipe has no imperative 'for' loop; use a list comprehension instead: [expr for x in range(n)] or [expr for x in list] (e.g. union([box(1, 1, 1, at=(x, 0, 0)) for x in [-2, 0, 2]]))"
     )
 }
+
+/// Error for a statement that starts with `//`: it is floor division here, and comments use `#`.
+pub(crate) fn line_comment_error(line: usize) -> String {
+    format!("line {line}: '//' is floor division, not a comment; start comments with '#'")
+}

@@ -169,6 +169,9 @@ fn tokenize(src: &str) -> Result<Vec<(Tok, usize)>, String> {
             }
             '/' => {
                 if i + 1 < chars.len() && chars[i + 1] == '/' {
+                    if depth == 0 && matches!(out.last(), None | Some((Tok::Newline, _))) {
+                        return Err(pipe_expr::line_comment_error(line));
+                    }
                     out.push((Tok::SlashSlash, line));
                     i += 2;
                 } else {

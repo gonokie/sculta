@@ -45,6 +45,10 @@ fn floor_division_operator_semantics_and_precedence() {
     assert_eq!(err("v = 1 // -0.0"), "line 1: arithmetic: '//' by zero");
     assert_eq!(err("v = // 2"), "line 1: unexpected '//'");
     assert_eq!(err("v = 2 //"), "line 1: unexpected end of input");
+    let comment_hint = "'//' is floor division, not a comment; start comments with '#'";
+    assert_eq!(err("// note\nv = 1"), format!("line 1: {comment_hint}"));
+    assert_eq!(err("v = 1\n  // note"), format!("line 2: {comment_hint}"));
+    assert_eq!(err("v = 1; // note"), format!("line 1: {comment_hint}"));
 
     // Comments and strings containing `//` remain unaffected.
     let s = run("v = 7 // 2 # 10 // 3\nm = box(1, 1, 1) | mat(\"a//b\")").unwrap();

@@ -23,7 +23,7 @@ Every expression in `Sculta-Pipe` can use these, inside `at=[...]` comprehension
 
 | Name | Meaning | Error |
 | --- | --- | --- |
-| `a // b` | Floored division, as in Python: `(a // b) * b + (a % b) == a`, so `-7 // 2` is `-4` and `1.0 // 0.1` is `9`. Binds like `*`, `/`, and `%`. | `b` is `0` or non-finite result |
+| `a // b` | Floored division, as in Python: `(a // b) * b + (a % b) == a`, so `-7 // 2` is `-4` and `1.0 // 0.1` is `9`. Binds like `*`, `/`, and `%`. It is never a comment: a statement that starts with `//` is an error pointing to `#`. | `b` is `0` or non-finite result |
 | `a % b` | Floored remainder, as in Python: the result has the sign of `b`, so `-1 % 3` is `2`. Binds like `*` and `/`. | `b` is `0` |
 | `floor(x)`, `ceil(x)` | Largest whole number not above `x`, smallest not below it. | - |
 | `round(x)` | Nearest whole number; halves go away from zero (`round(2.5)` is `3`, `round(-2.5)` is `-3`). | - |
