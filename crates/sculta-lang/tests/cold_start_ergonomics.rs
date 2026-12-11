@@ -164,6 +164,23 @@ fn list_comprehension_unpacks_tuples_into_names() {
     assert!((u.signed_volume() - 7.0).abs() < 1e-9);
     assert!((u.aabb().max.z - 4.0).abs() < 1e-9 && (u.aabb().max.y - 3.5).abs() < 1e-9);
 
+    // Trailing comma and multiline parenthesized targets match tuple literals and Python.
+    let s_trail = run(
+        "u = union([box(1, 1, 1, at=(x, 0, z)) for (\n    x,\n    z,\n) in [(0, 0), (2, 1)]])",
+    )
+    .unwrap();
+    let ut = s_trail.get_part("u").unwrap();
+    assert_eq!(MeshInvariants::compute(ut).components, 2);
+    assert!((ut.aabb().max.x - 2.5).abs() < 1e-9 && (ut.aabb().max.z - 1.5).abs() < 1e-9);
+
+    // `(x,)` unpacks 1-tuples whereas `(x)` binds whole elements.
+    let s_one = run("u = union([box(w, 1, 1, at=(w, 0, 0)) for (w,) in [(1,), (3,)]])").unwrap();
+    assert!((s_one.get_part("u").unwrap().signed_volume() - 4.0).abs() < 1e-9);
+    assert_eq!(
+        err("xs = [x for (x,) in [5]]"),
+        "line 1: list comprehension: element 1 of 1 is number '5', expected 1 value"
+    );
+
     // Loop names are restored afterwards: an outer `x` keeps its value, `w` stays unbound.
     let s_scope = run("x = 7\nxs = [x + w for (x, w) in [(1, 2)]]\nv = x").unwrap();
     assert_eq!(s_scope.get_scalar("v"), Some(7.0));

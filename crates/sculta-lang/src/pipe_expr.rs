@@ -141,16 +141,17 @@ pub(crate) fn unpack_comp_item(
     ctx: &str,
 ) -> Result<Vec<Val>, String> {
     let at = format!("{ctx}: element {} of {count}", idx + 1);
+    let unit = if want == 1 { "value" } else { "values" };
     match item {
         Val::List(values) if values.len() == want => Ok(values),
         Val::List(values) => Err(format!(
             "{at} has {} values, expected {want}",
             values.len()
         )),
-        Val::Num(n) => Err(format!("{at} is number '{n}', expected {want} values")),
-        Val::Bool(b) => Err(format!("{at} is bool '{b}', expected {want} values")),
-        Val::Str(s) => Err(format!("{at} is string \"{s}\", expected {want} values")),
-        Val::Mesh(_) => Err(format!("{at} is a mesh, expected {want} values")),
+        Val::Num(n) => Err(format!("{at} is number '{n}', expected {want} {unit}")),
+        Val::Bool(b) => Err(format!("{at} is bool '{b}', expected {want} {unit}")),
+        Val::Str(s) => Err(format!("{at} is string \"{s}\", expected {want} {unit}")),
+        Val::Mesh(_) => Err(format!("{at} is a mesh, expected {want} {unit}")),
     }
 }
 

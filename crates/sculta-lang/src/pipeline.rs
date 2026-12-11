@@ -1684,7 +1684,7 @@ impl<'a> Parser<'a> {
             return Err(format!("{ctx}: missing expression before 'for'"));
         }
         self.pos = for_pos + 1; // past 'for'
-        let var_names = self.parse_comp_targets(&ctx)?;
+        let (var_names, unpack) = self.parse_comp_targets(&ctx)?;
         match self.bump() {
             Tok::Ident(ref s) if s == "in" => {}
             other => {
@@ -1723,8 +1723,8 @@ impl<'a> Parser<'a> {
                         "{ctx}: total list comprehension iterations exceed limit ({MAX_TOTAL_COMP_STEPS})"
                     ));
                 }
-                if let [name] = var_names.as_slice() {
-                    self.vars.insert(name.clone(), item);
+                if !unpack {
+                    self.vars.insert(var_names[0].clone(), item);
                 } else {
                     let values = pipe_expr::unpack_comp_item(item, var_names.len(), idx, item_count, &ctx)?;
                     for (name, v) in var_names.iter().zip(values) {
@@ -1759,13 +1759,16 @@ impl<'a> Parser<'a> {
         Ok(Val::List(eval_res?))
     }
 
-    /// Loop targets after `for`: `x`, `x, z` or `(x, z)`.
-    fn parse_comp_targets(&mut self, ctx: &str) -> Result<Vec<String>, String> {
+    /// Loop targets after `for`: `x`, `x, z`, `(x, z)`, `(x, z,)` or `(x,)`.
+    /// Returns the target names and whether elements must be unpacked (true when
+    /// a comma was present, so `(x)` binds whole elements while `(x,)` unpacks 1-tuples).
+    fn parse_comp_targets(&mut self, ctx: &str) -> Result<(Vec<String>, bool), String> {
         let parenthesized = matches!(self.peek(), Tok::LParen);
         if parenthesized {
             self.bump();
         }
         let mut names: Vec<String> = Vec::new();
+        let mut saw_comma = false;
         loop {
             let after = match (names.is_empty(), parenthesized) {
                 (true, false) => "'for'",
@@ -1787,6 +1790,10 @@ impl<'a> Parser<'a> {
             names.push(name);
             if matches!(self.peek(), Tok::Comma) {
                 self.bump();
+                saw_comma = true;
+                if parenthesized && matches!(self.peek(), Tok::RParen) {
+                    break;
+                }
             } else {
                 break;
             }
@@ -1794,7 +1801,7 @@ impl<'a> Parser<'a> {
         if parenthesized {
             self.expect(&Tok::RParen)?;
         }
-        Ok(names)
+        Ok((names, saw_comma))
     }
 
     fn eval_macro_call(
