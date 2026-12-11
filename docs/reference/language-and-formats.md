@@ -14,7 +14,7 @@ Authoritative specification for Sculta's two modeling dialects, semantic selecto
 
 | Dialect | CLI `--dialect` values | Structure | Formal grammar |
 | --- | --- | --- | --- |
-| `Sculta-Pipe` (default) | `pipe`, `sculta-pipe`, `a`, `default` | Expression pipeline: `name = prim \| op \| op` with multi-line `\|`, macros (`def name(p1, p2=default) = expr`), list comprehensions (`[expr for x in range(n)]` and `[expr for x in list]`, 1/2/3-arg `range`), list concatenation (`[..] + [..]`), arithmetic (`+ - * / // % sqrt sin cos tan asin acos atan atan2 abs deg rad floor ceil round min max clamp pow rand pi`, see [Expression maths](#expression-maths)), keyword arguments, and coordinate lists `at=[(x,y,z), ...]`. | `grammar/sculta_pipe.gbnf` (`spec --gbnf`) |
+| `Sculta-Pipe` (default) | `pipe`, `sculta-pipe`, `a`, `default` | Expression pipeline: `name = prim \| op \| op` with multi-line `\|`, macros (`def name(p1, p2=default) = expr`), list comprehensions (`[expr for x in range(n)]` and `[expr for x in list]`, 1/2/3-arg `range`; `[expr for (x, z) in pairs]` unpacks each tuple into names), list concatenation (`[..] + [..]`), arithmetic (`+ - * / // % sqrt sin cos tan asin acos atan atan2 abs deg rad floor ceil round min max clamp pow rand pi`, see [Expression maths](#expression-maths)), keyword arguments, and coordinate lists `at=[(x,y,z), ...]`. | `grammar/sculta_pipe.gbnf` (`spec --gbnf`) |
 | `Sculta-DSL` (compact) | `compact`, `dsl`, `sculta-dsl`, `b` | Line-oriented imperative statements (`new`, `add`, `sub`, `int`, `bev`, `shl`, `ext`, `ins`, `subdiv`, `mov`, `rot`, `scl`, `z0`, `mir`, `del`, `ckpt`, `rb`, `undo`, `units`). | Built-in EBNF (`spec --dialect compact`) |
 
 ## Expression maths

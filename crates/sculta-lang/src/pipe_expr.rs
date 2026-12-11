@@ -131,6 +131,29 @@ pub(crate) fn expect_comp_list(
     Ok(items)
 }
 
+/// Splits one comprehension element into `want` values for `for (a, b, ...) in xs`.
+/// `idx` is the element's 0-based position in a list of `count` elements.
+pub(crate) fn unpack_comp_item(
+    item: Val,
+    want: usize,
+    idx: usize,
+    count: usize,
+    ctx: &str,
+) -> Result<Vec<Val>, String> {
+    let at = format!("{ctx}: element {} of {count}", idx + 1);
+    match item {
+        Val::List(values) if values.len() == want => Ok(values),
+        Val::List(values) => Err(format!(
+            "{at} has {} values, expected {want}",
+            values.len()
+        )),
+        Val::Num(n) => Err(format!("{at} is number '{n}', expected {want} values")),
+        Val::Bool(b) => Err(format!("{at} is bool '{b}', expected {want} values")),
+        Val::Str(s) => Err(format!("{at} is string \"{s}\", expected {want} values")),
+        Val::Mesh(_) => Err(format!("{at} is a mesh, expected {want} values")),
+    }
+}
+
 /// Concatenates two lists (`[..] + [..]`), enforcing `max_len`.
 pub(crate) fn concat_lists(
     mut lhs: Vec<Val>,

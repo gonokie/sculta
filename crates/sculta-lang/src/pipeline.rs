@@ -1684,20 +1684,13 @@ impl<'a> Parser<'a> {
             return Err(format!("{ctx}: missing expression before 'for'"));
         }
         self.pos = for_pos + 1; // past 'for'
-        let var_name = match self.bump() {
-            Tok::Ident(s) if !matches!(s.as_str(), "for" | "in" | "def") => s,
-            other => {
-                return Err(format!(
-                    "{ctx}: expected loop variable name after 'for', got {}",
-                    other.describe()
-                ))
-            }
-        };
+        let var_names = self.parse_comp_targets(&ctx)?;
         match self.bump() {
             Tok::Ident(ref s) if s == "in" => {}
             other => {
                 return Err(format!(
-                    "{ctx}: expected 'in' after '{var_name}', got {}",
+                    "{ctx}: expected 'in' after '{}', got {}",
+                    var_names.join(", "),
                     other.describe()
                 ))
             }
@@ -1716,17 +1709,28 @@ impl<'a> Parser<'a> {
         };
         let after_bracket = self.pos;
 
-        let prev_var = self.vars.get(&var_name).cloned();
+        let prev_vars: Vec<(String, Option<Val>)> = var_names
+            .iter()
+            .map(|n| (n.clone(), self.vars.get(n).cloned()))
+            .collect();
+        let item_count = items.len();
         let eval_res: Result<Vec<Val>, String> = (|| {
             let mut out = Vec::with_capacity(items.len());
-            for item in items {
+            for (idx, item) in items.into_iter().enumerate() {
                 self.comp_steps += 1;
                 if self.comp_steps > MAX_TOTAL_COMP_STEPS {
                     return Err(format!(
                         "{ctx}: total list comprehension iterations exceed limit ({MAX_TOTAL_COMP_STEPS})"
                     ));
                 }
-                self.vars.insert(var_name.clone(), item);
+                if let [name] = var_names.as_slice() {
+                    self.vars.insert(name.clone(), item);
+                } else {
+                    let values = pipe_expr::unpack_comp_item(item, var_names.len(), idx, item_count, &ctx)?;
+                    for (name, v) in var_names.iter().zip(values) {
+                        self.vars.insert(name.clone(), v);
+                    }
+                }
                 self.pos = body_start;
                 let item_val = self.parse_pipe()?;
                 if self.pos != for_pos {
@@ -1741,16 +1745,56 @@ impl<'a> Parser<'a> {
             Ok(out)
         })();
 
-        match prev_var {
-            Some(v) => {
-                self.vars.insert(var_name, v);
-            }
-            None => {
-                self.vars.remove(&var_name);
+        for (name, prev) in prev_vars {
+            match prev {
+                Some(v) => {
+                    self.vars.insert(name, v);
+                }
+                None => {
+                    self.vars.remove(&name);
+                }
             }
         }
         self.pos = after_bracket;
         Ok(Val::List(eval_res?))
+    }
+
+    /// Loop targets after `for`: `x`, `x, z` or `(x, z)`.
+    fn parse_comp_targets(&mut self, ctx: &str) -> Result<Vec<String>, String> {
+        let parenthesized = matches!(self.peek(), Tok::LParen);
+        if parenthesized {
+            self.bump();
+        }
+        let mut names: Vec<String> = Vec::new();
+        loop {
+            let after = match (names.is_empty(), parenthesized) {
+                (true, false) => "'for'",
+                (true, true) => "'('",
+                (false, _) => "','",
+            };
+            let name = match self.bump() {
+                Tok::Ident(s) if !matches!(s.as_str(), "for" | "in" | "def") => s,
+                other => {
+                    return Err(format!(
+                        "{ctx}: expected loop variable name after {after}, got {}",
+                        other.describe()
+                    ))
+                }
+            };
+            if names.contains(&name) {
+                return Err(format!("{ctx}: loop variable '{name}' is named twice"));
+            }
+            names.push(name);
+            if matches!(self.peek(), Tok::Comma) {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+        if parenthesized {
+            self.expect(&Tok::RParen)?;
+        }
+        Ok(names)
     }
 
     fn eval_macro_call(

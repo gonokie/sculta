@@ -140,6 +140,63 @@ fn list_comprehension_iterates_arbitrary_lists() {
 }
 
 #[test]
+fn list_comprehension_unpacks_tuples_into_names() {
+    // The window from #460: four panes placed from an (x, z) table.
+    let s = run(
+        "pairs = [(0, 0), (1, 0), (0, 1.1), (1, 1.1)]\n\
+         panes = box(0.9, 0.03, 1.0, at=[(x, 0, z) for (x, z) in pairs])",
+    )
+    .unwrap();
+    let panes = s.get_part("panes").unwrap();
+    assert_eq!(MeshInvariants::compute(panes).components, 4);
+    assert!((panes.signed_volume() - 4.0 * 0.9 * 0.03 * 1.0).abs() < 1e-9);
+    let bb = panes.aabb();
+    assert!((bb.min.x + 0.45).abs() < 1e-9 && (bb.max.x - 1.45).abs() < 1e-9);
+    assert!((bb.min.z + 0.5).abs() < 1e-9 && (bb.max.z - 1.6).abs() < 1e-9);
+
+    // Bare names without parentheses, three values per element; each name reaches the body.
+    let s_bare = run(
+        "u = union([box(1, 1, h, at=(x, y, h / 2)) for x, y, h in [(0, 0, 1), (3, 0, 2), (0, 3, 4)]])",
+    )
+    .unwrap();
+    let u = s_bare.get_part("u").unwrap();
+    assert_eq!(MeshInvariants::compute(u).components, 3);
+    assert!((u.signed_volume() - 7.0).abs() < 1e-9);
+    assert!((u.aabb().max.z - 4.0).abs() < 1e-9 && (u.aabb().max.y - 3.5).abs() < 1e-9);
+
+    // Loop names are restored afterwards: an outer `x` keeps its value, `w` stays unbound.
+    let s_scope = run("x = 7\nxs = [x + w for (x, w) in [(1, 2)]]\nv = x").unwrap();
+    assert_eq!(s_scope.get_scalar("v"), Some(7.0));
+    assert!(err("xs = [x for (x, w) in [(1, 2)]]\nv = w").contains("unknown identifier 'w'"));
+
+    // Mismatches name the element and both lengths.
+    assert_eq!(
+        err("xs = [x for (x, z) in [(0, 0), (1, 2, 3)]]"),
+        "line 1: list comprehension: element 2 of 2 has 3 values, expected 2"
+    );
+    assert_eq!(
+        err("xs = [x for (x, z) in [(0, 0), 5]]"),
+        "line 1: list comprehension: element 2 of 2 is number '5', expected 2 values"
+    );
+    assert_eq!(
+        err("xs = [x for (x, z) in range(3)]"),
+        "line 1: list comprehension: element 1 of 3 is number '0', expected 2 values"
+    );
+    assert_eq!(
+        err("xs = [x for (x, x) in [(0, 0)]]"),
+        "line 1: list comprehension: loop variable 'x' is named twice"
+    );
+    assert_eq!(
+        err("xs = [x for x, in [(1, 2)]]"),
+        "line 1: list comprehension: expected loop variable name after ',', got identifier 'in'"
+    );
+    assert_eq!(
+        err("xs = [x for (1, z) in [(1, 2)]]"),
+        "line 1: list comprehension: expected loop variable name after '(', got number '1'"
+    );
+}
+
+#[test]
 fn statement_level_for_gives_actionable_comprehension_error() {
     let e1 = err("for x in [1, 2]:\n    a = box(1, 1, 1, at=(x, 0, 0))");
     assert!(
